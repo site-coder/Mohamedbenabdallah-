@@ -1,27 +1,21 @@
 /* ==========================================================================
-   auth.js — تسجيل الدخول بطريقتين (Google One Tap  |  الاسم + رقم التسجيل)
-   - الطريقة 1: Google (One Tap تلقائياً + زر احتياطي داخل البطاقة)
-   - الطريقة 2: الاسم واللقب + رقم التسجيل الجامعي (تعمل حتى بدون إنترنت)
-   - يُنشأ معرّف موحّد للطالب: Google → معرّف قوقل (sub) ، يدوي → m_<بصمة الاسم+الرقم>
+   auth.js — تسجيل الدخول بالاسم واللقب + رقم التسجيل الجامعي
+   - طريقة الدخول الوحيدة: الاسم واللقب + رقم التسجيل الجامعي (تعمل أونلاين وأوفلاين)
+   - يُنشأ معرّف موحّد للطالب: m_<بصمة الاسم+الرقم>
    - الجلسة، التقدّم، نتائج الاختبارات، الملاحظات: تُحفظ دائماً في localStorage
-     (المفتاح: edu_data_<المعرّف>) ولا تُحذف عند الخروج، وتعود عند الدخول بنفس الطريقة
+     (المفتاح: edu_data_<المعرّف>) ولا تُحذف عند الخروج، وتعود عند الدخول بنفس البيانات
    - كل شيء يُرسل في الخلفية إلى الـ Worker عبر /track (الأحداث + التقدّم + الملاحظات)
    - عند إعادة فتح التطبيق: تُتجاوز شاشة الدخول تلقائياً وتُسترجع الملاحظات والتقدّم
-   - يوفّر window.EduAuth للاستخدام من أي ملف آخر (نفس الواجهة السابقة)
-   ملاحظة: الموقع ثابت (GitHub Pages) فالدخول هنا للتتبع وحفظ التقدّم وليس وسيلة حماية.
+   - يوفّر window.EduAuth للاستخدام من أي ملف آخر
    ========================================================================== */
 (function () {
   'use strict';
 
-  var CLIENT_ID = '858808052749-2h3qrn3bsrqov6q4fdhvpm5viee8hc0n.apps.googleusercontent.com';
-
   /* Cloudflare Worker: نقطة استقبال الأحداث والتقدّم والملاحظات */
   var TRACK_URL = 'https://wild-wind-8577.mbenabdallah663.workers.dev/track';
 
-  var GSI_SRC = 'https://accounts.google.com/gsi/client';
   var USER_KEY = 'edu_user';
   var QUEUE_KEY = 'edu_events';
-  var TOKEN_KEY = 'edu_idt';
   var DIRTY_KEY = 'edu_dirty';      /* توجد بيانات (تقدّم/ملاحظات) لم تصل للخادم بعد */
   var DATA_PREFIX = 'edu_data_';
   var SESSION_DAYS = 365;           /* جلسة متجددة: تمتد سنة كاملة من آخر فتح للتطبيق */
@@ -30,12 +24,7 @@
 
   var user = null;
   var data = null;                  /* بيانات الطالب الحالي: { email, name, progress, notes, last } */
-  var idToken = null;               /* خاص بطريقة Google فقط (صالح ساعة تقريباً) */
-  var tokenExp = 0;
   var listeners = [];
-  var gsiState = 'idle';            /* idle | loading | ready | failed */
-  var gsiWaiters = [];
-  var skipPrompt = false;           /* بعد الخروج اليدوي لا نعرض One Tap تلقائياً في نفس الصفحة */
 
   /* ------------------------------- storage ------------------------------- */
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -47,20 +36,11 @@
       var u = JSON.parse(get(USER_KEY) || 'null');
       if (!u || !u.id) return null;
       if (Date.now() - (u.lastSeen || u.loginAt || 0) > SESSION_DAYS * 864e5) { del(USER_KEY); return null; }
-      if (!u.method) u.method = 'google';   /* جلسات قديمة قبل هذا التحديث */
+      if (!u.method) u.method = 'manual';
       return u;
     } catch (e) { return null; }
   }
   function persistUser() { if (user) set(USER_KEY, JSON.stringify(user)); }
-
-  function saveToken() { set(TOKEN_KEY, JSON.stringify({ t: idToken, exp: tokenExp })); }
-  function restoreToken() {
-    try {
-      var o = JSON.parse(get(TOKEN_KEY) || 'null');
-      if (o && o.t && o.exp > Date.now()) { idToken = o.t; tokenExp = o.exp; } else del(TOKEN_KEY);
-    } catch (e) { del(TOKEN_KEY); }
-  }
-  function validToken() { return !!idToken && tokenExp - 60000 > Date.now(); }
 
   /* ------------------------- بيانات الطالب (محلية دائمة) ------------------------- */
   function dataKey() { return DATA_PREFIX + user.id; }
@@ -239,18 +219,6 @@
     return 'm_' + hash53(s, 1).toString(36) + hash53(s, 7).toString(36);
   }
 
-  /* --------------------------------- JWT --------------------------------- */
-  /* فك ترميز آمن لليونيكود (الأسماء العربية) */
-  function decodeJwt(token) {
-    try {
-      var p = String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-      while (p.length % 4) p += '=';
-      var bin = atob(p), bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return JSON.parse(new TextDecoder('utf-8').decode(bytes));
-    } catch (e) { return null; }
-  }
-
   /* ------------------------------- tracking ------------------------------- */
   function readQueue() { try { return JSON.parse(get(QUEUE_KEY) || '[]'); } catch (e) { return []; } }
 
@@ -270,7 +238,7 @@
     syncTimer = setTimeout(flush, 5000);
   }
 
-  var flushing = false, retryTimer = null, refreshTried = false;
+  var flushing = false, retryTimer = null;
 
   function scheduleRetry(ms) {
     if (retryTimer) return;
@@ -283,16 +251,6 @@
         }).catch(function () { /* ignore */ });
       }
     } catch (e) { /* ignore */ }
-  }
-
-  /* تجديد رمز قوقل بصمت قدر الإمكان (مرة واحدة لكل فتح للصفحة) — لمستخدمي Google فقط */
-  function refreshToken() {
-    if (refreshTried || !user || user.method !== 'google') return;
-    refreshTried = true;
-    loadGsi(function (ok) {
-      if (!ok || !window.google || !google.accounts) return;
-      try { google.accounts.id.prompt(); } catch (e) { /* ignore */ }
-    });
   }
 
   /* دمج حالة وصلت من الخادم (إن أعادها الـ Worker): الأحدث يفوز، ولا يُحذف شيء محلي */
@@ -324,9 +282,9 @@
   function buildBody(events) {
     return {
       app: 'eps-chlef-hub',
-      method: user.method,                       /* 'google' | 'manual' */
+      method: user.method,
       user: { id: user.id, name: user.name, email: user.email, regNo: user.regNo || null, method: user.method },
-      idToken: (user.method === 'google' && validToken()) ? idToken : null,
+      idToken: null,
       progress: snapshot(),
       state: fullState(),                        /* التقدّم + الملاحظات + الملف الشخصي */
       events: events
@@ -369,8 +327,7 @@
         r.json().then(function (j) { if (j && j.state) mergeRemote(j.state); }).catch(function () { /* ignore */ });
         if (rest.length) setTimeout(flush, 300);   /* أحداث وصلت أثناء الإرسال: أرسلها فوراً */
       } else if (r.status === 401 || r.status === 403) {
-        if (user && user.method === 'google') refreshToken();   /* تبقى الأحداث حتى يصل رمز جديد */
-        else scheduleRetry(300000);                              /* دخول يدوي: أعد المحاولة بعد 5 دقائق */
+        scheduleRetry(300000);
       } else if (r.status >= 400 && r.status < 500 && r.status !== 408 && r.status !== 429) {
         set(QUEUE_KEY, JSON.stringify(readQueue().slice(sent)));   /* طلب مرفوض نهائياً: لا نكرره */
       } else {
@@ -386,75 +343,16 @@
     try { window.dispatchEvent(new CustomEvent('edu-auth', { detail: { user: user, reason: reason || 'change' } })); } catch (e) { /* ignore */ }
   }
 
-  /* ----------------------------------- GSI ----------------------------------- */
-  function loadGsi(cb) {
-    if (gsiState === 'ready') return cb(true);
-    if (gsiState === 'failed') gsiState = 'idle';
-    gsiWaiters.push(cb);
-    if (gsiState === 'loading') return;
-    gsiState = 'loading';
-
-    function done(ok) {
-      gsiState = ok ? 'ready' : 'failed';
-      var w = gsiWaiters; gsiWaiters = [];
-      w.forEach(function (fn) { fn(ok); });
-    }
-
-    var s = document.createElement('script');
-    s.src = GSI_SRC; s.async = true; s.defer = true;
-    s.onload = function () {
-      try {
-        google.accounts.id.initialize({
-          client_id: CLIENT_ID,
-          callback: onCredential,
-          auto_select: true,              /* دخول صامت للحساب المعتمد سابقاً */
-          cancel_on_tap_outside: false,   /* لا تُغلق النافذة بلمس أي مكان في البوابة */
-          context: 'signin',
-          itp_support: true
-        });
-        done(true);
-      } catch (e) { done(false); }
-    };
-    s.onerror = function () { s.remove(); done(false); };
-    document.head.appendChild(s);
-  }
-
-  /* بعد نجاح أي طريقة دخول */
-  function startSession(u, reason) {
+  /* بعد نجاح تسجيل الدخول */
+  function startSession(u) {
     user = u;
     persistUser();
     loadData();                          /* تعود ملاحظاته وتقدّمه السابق إن وُجدت */
     saveData();
-    skipPrompt = false;
     applyGate();
     notify('login');
     track('login', { method: u.method });
     flush();
-  }
-
-  function onCredential(resp) {
-    var c = decodeJwt(resp && resp.credential);
-    var okIss = c && (c.iss === 'https://accounts.google.com' || c.iss === 'accounts.google.com');
-    if (!c || c.aud !== CLIENT_ID || !okIss || c.exp * 1000 < Date.now()) {
-      setMsg('تعذّر التحقق من بيانات الدخول. حاول مرة أخرى.', true);
-      return;
-    }
-    var renewal = !!(user && user.id === c.sub);
-    idToken = resp.credential;
-    tokenExp = c.exp * 1000;
-    saveToken();
-    if (renewal) { flush(); return; }   /* تجديد الرمز لنفس المستخدم: لا حدث دخول جديد */
-    startSession({
-      id: c.sub,                         /* نفس المعرّف السابق: لا يضيع تقدّم من دخلوا من قبل */
-      method: 'google',
-      name: c.name || '',
-      givenName: c.given_name || '',
-      email: c.email || '',
-      emailVerified: !!c.email_verified,
-      picture: c.picture || '',
-      loginAt: Date.now(),
-      lastSeen: Date.now()
-    });
   }
 
   /* الدخول بالاسم واللقب + رقم التسجيل الجامعي */
@@ -463,8 +361,6 @@
     var regN = normReg(reg);
     if (name.length < 3 || !/[A-Za-z\u0621-\u064A]/.test(name)) return { ok: false, msg: 'اكتب اسمك ولقبك كاملين.' };
     if (!/^[A-Z0-9]{4,20}$/.test(regN)) return { ok: false, msg: 'رقم التسجيل غير صحيح (أرقام أو حروف لاتينية، من 4 إلى 20 خانة).' };
-    try { if (window.google && google.accounts && google.accounts.id) google.accounts.id.cancel(); } catch (e) { /* ignore */ }
-    idToken = null; tokenExp = 0; del(TOKEN_KEY);
     startSession({
       id: manualId(name, regN),
       method: 'manual',
@@ -483,64 +379,23 @@
 
   function $(id) { return document.getElementById(id); }
 
-  function setMsg(text, isErr) {
-    var m = $('authMsg');
-    if (!m) return;
-    m.textContent = text || ''; m.className = 'gate-msg' + (isErr ? ' err' : '');
-  }
   function setMsg2(text) {
     var m = $('authMsg2');
     if (m) m.textContent = text || '';
   }
 
-  /* نافذة «النقرة الواحدة» (One Tap) */
-  function oneTap() {
-    if (user || skipPrompt) return;
-    try { google.accounts.id.prompt(); } catch (e) { /* ignore */ }
-  }
-
-  function renderGate() {
-    var box = $('authGBtn'), retry = $('authRetry');
-    if (!box || user) return;
-    box.textContent = '';
-    if (retry) retry.hidden = true;
-    setMsg('جارٍ التحميل…');
-    loadGsi(function (ok) {
-      if (user) return;
-      if (!ok) {
-        setMsg(navigator.onLine ? 'تعذّر تحميل دخول قوقل. يمكنك الدخول بالاسم ورقم التسجيل أدناه.' : 'دخول قوقل يحتاج إنترنت. يمكنك الدخول بالاسم ورقم التسجيل أدناه.', true);
-        if (retry) retry.hidden = false;
-        return;
-      }
-      setMsg('');
-      /* الزر الاحتياطي: يعمل دائماً حتى لو منع المتصفح نافذة One Tap */
-      var wrap = document.createElement('div');
-      wrap.className = 'gate-gwrap';
-      box.appendChild(wrap);
-      var light = root.getAttribute('data-theme') === 'light';
-      google.accounts.id.renderButton(wrap, {
-        type: 'standard', theme: light ? 'outline' : 'filled_black', size: 'large',
-        text: 'signin_with', shape: 'pill', logo_alignment: 'left', locale: 'ar',
-        width: Math.min(300, Math.max(200, (box.clientWidth || 300) - 20))
-      });
-      oneTap();
-    });
-  }
-
-  /* يظهر الموقع فقط عند وجود مستخدم مسجَّل، وإلا تظهر البوابة */
+  /* يظهر الموقع فقط عند وجود مستخدم مسجَّل، وإلا تظهر بوابة الدخول اليدوي */
   function applyGate() {
     if (user) { root.setAttribute('data-signed', '1'); }
-    else { root.removeAttribute('data-signed'); renderGate(); }
+    else { root.removeAttribute('data-signed'); }
   }
 
   function signOut() {
     track('logout', {});
     flush();
-    try { if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); } catch (e) { /* ignore */ }
-    /* تُحذف الجلسة فقط. ملاحظات الطالب وتقدّمه تبقى على الجهاز وتعود عند الدخول بنفس الطريقة */
-    user = null; data = null; idToken = null; tokenExp = 0; refreshTried = false;
-    skipPrompt = true;
-    del(USER_KEY); del(TOKEN_KEY);
+    /* تُحذف الجلسة فقط. ملاحظات الطالب وتقدّمه تبقى على الجهاز وتعود عند الدخول بنفس البيانات */
+    user = null; data = null;
+    del(USER_KEY);
     notify('logout');
     applyGate();
     try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
@@ -549,7 +404,7 @@
   /* ----------------------------------- API ----------------------------------- */
   window.EduAuth = {
     getUser: function () { return user ? Object.assign({}, user) : null; },
-    getIdToken: function () { return validToken() ? idToken : null; },
+    getIdToken: function () { return null; },
     isSignedIn: function () { return !!user; },
     onChange: function (fn) { if (typeof fn === 'function') listeners.push(fn); },
     signIn: applyGate,
@@ -592,22 +447,19 @@
   function start() {
     user = loadUser();
     if (user) {
-      if (user.method === 'google') restoreToken();
       user.lastSeen = Date.now();       /* تجديد الجلسة مع كل فتح */
       persistUser();
       loadData();
     }
     /* اطلب من المتصفح عدم حذف بيانات الموقع تلقائياً (حماية الملاحظات والتقدّم) */
-    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }
+    try { if (navigator.storage && navigator.storage.persist) Promise.resolve(navigator.storage.persist()).catch(function () {}); } catch (e) { /* ignore */ }
 
-    var retry = $('authRetry');
-    if (retry) retry.addEventListener('click', function () { gsiState = 'idle'; renderGate(); });
     bindManualForm();
     applyGate();
     if (user) { notify('restore'); track('app_open', {}); }
   }
 
-  window.addEventListener('online', function () { flush(); if (!user) renderGate(); });
+  window.addEventListener('online', function () { flush(); });
   /* عند إغلاق التطبيق أو إخفائه: أرسل ما تبقّى فوراً */
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
   window.addEventListener('pagehide', flush);
