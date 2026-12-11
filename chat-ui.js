@@ -78,9 +78,10 @@
 
   /* ---------------------------- فتح / إغلاق ---------------------------- */
   function subjName(i) { return (root.SUBJECTS && root.SUBJECTS[i] && root.SUBJECTS[i].alt) || ('المقياس ' + (i + 1)); }
+  function lecTitle(s, l) { var k = (s + 1) + '-' + l, c = root.CONTENT && root.CONTENT[k]; return (c && c.title) || ('محاضرة ' + l); }
 
   function openLecture(s, l) {
-    st.kind = 'lecture'; st.sid = (s + 1) + '-' + l; st.kicker = 'شات المحاضرة'; st.title = 'محاضرة ' + l + ' · ' + subjName(s); st.pushed = false;
+    st.kind = 'lecture'; st.sid = (s + 1) + '-' + l; st.kicker = 'شات المحاضرة'; st.title = lecTitle(s, l) + ' · ' + subjName(s); st.pushed = false;
     start();
   }
   function openSubject(s) {

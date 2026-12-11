@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   var E = root.ChatEngine, S = root.ChatStore;
-  var CHAT_DATA_REV = 4;
+  var CHAT_DATA_REV = 5;
   var memScopes = {}, lecJson = null, pdfTried = {};
 
   function loadLecJson() {

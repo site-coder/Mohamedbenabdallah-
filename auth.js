@@ -78,14 +78,16 @@
     return p;
   }
 
-  /* نسبة الإنجاز: قراءة الدرس + الملخص + الأسئلة العادية + إنهاء اختبار الاختيار من متعدد (٤ خطوات) */
+  /* نسبة الإنجاز: قراءة الدرس (إن وُجد) + الملخص + الأسئلة العادية + إنهاء اختبار الاختيار من متعدد */
   function percent(key) {
     var p = data && data.progress[key];
     if (!p) return 0;
+    var c = (typeof window !== 'undefined' && window.CONTENT) ? window.CONTENT[key] : null;
+    var tabs = (c && !c.lesson) ? ['sum', 'faq'] : ['read', 'sum', 'faq'];
     var n = 0;
-    ['read', 'sum', 'faq'].forEach(function (t) { if (p.tabs && p.tabs[t]) n++; });
+    tabs.forEach(function (t) { if (p.tabs && p.tabs[t]) n++; });
     if (p.quiz) n++;
-    return Math.round(n / 4 * 100);
+    return Math.round(n / (tabs.length + 1) * 100);
   }
 
   function markTab(key, tab) {
