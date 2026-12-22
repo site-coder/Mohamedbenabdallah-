@@ -519,7 +519,6 @@ html[data-pwa="app"] #pwaHomeCard{display:none!important}
 <link rel="stylesheet" href="tools.css">
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="pdflab.css">
-<link rel="stylesheet" href="other-majors.css">
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="chat.css">
 <style>
@@ -613,7 +612,6 @@ html[data-pwa="app"] #pwaHomeCard{display:none!important}
   <div class="grid" id="subjects"></div>
   <div class="xbtns">
 <button type="button" class="xbtn" id="xTools" style="--c:#8B5CF6"><span class="xic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></svg></span><span><b>أدوات</b><small>جدول، بومودورو، قارئ، PDF، معدل</small></span></button>
-<button type="button" class="xbtn" id="xMine" style="--c:#0EA5E9"><span class="xic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 13v8"/><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="m8 17 4-4 4 4"/></svg></span><span><b>محاضراتي</b><small>ارفع محاضرتك وتُولَّد أسئلتها تلقائياً</small></span></button>
   </div>
   <section class="pwa-home" id="pwaHomeCard" aria-labelledby="pwaHomeT">
     <div class="pwa-home-card">
@@ -1712,7 +1710,6 @@ function renderLecs(){$('stitle').textContent=(SUBJECTS[S]||{}).alt||'المحا
   window._omGoOther=function(){go('other')};
   window._omGoLectures=function(){go('lectures')};
   $('xTools').onclick=function(){if(window.toolsHome)toolsHome();go('tools')};
-  $('xMine').onclick=function(){if(window.OtherMajors)OtherMajors.open()};
   $('v-tools').addEventListener('click',function(e){if(e.target.closest('[data-home]'))go('lectures')});
   var NAV_ACTIVE={home:'home',lectures:'lectures',list:'lectures',lec:'lectures',morphCalc:'lectures',install:'lectures',tools:'tools',notes:'notes',settings:'settings',profile:'settings',about:'settings',rate:'settings',contact:'settings'};
   var NAV={
@@ -2372,7 +2369,7 @@ function renderLecs(){$('stitle').textContent=(SUBJECTS[S]||{}).alt||'المحا
 <script src="practice-ui.js" defer></script>
 <script src="morph-calc-data.js" defer></script>
 <script src="morph-calc-ui.js" defer></script>
-<script src="vendor/tesseract/tesseract.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
 <script src="vendor/pdf-lib.min.js" data-pdflib="1" defer></script>
 <script src="pdf-shared.js" defer></script>
 <script src="tools.js" defer></script>
@@ -2380,8 +2377,6 @@ function renderLecs(){$('stitle').textContent=(SUBJECTS[S]||{}).alt||'المحا
 <script src="reader-export.js" defer></script>
 <script src="reader.js" defer></script>
 <script src="pdflab.js" defer></script>
-<script src="other-engine.js" defer></script>
-<script src="other-majors.js" defer></script>
 <script src="chat-dict.js" defer></script>
 <script src="chat-engine.js" defer></script>
 <script src="chat-store.js" defer></script>
