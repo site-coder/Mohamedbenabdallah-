@@ -538,7 +538,7 @@ html[data-pwa="app"] #pwaHomeCard{display:none!important}
 #panel p,#panel li{max-width:none;font-size:18px;line-height:2.1}
 #panel ul{padding:0}#panel li{margin-inline:20px 0}
 #panel .quiz{max-width:760px}
-#panel .fc{height:max(420px,66vh)}
+#panel .fc{height:max(330px,50vh)}
 #panel .fc-segs,#panel .fc-cat,#panel[data-t="faq"] .qextra{display:none}
 #panel .fc-q{font-size:clamp(22px,6.4vw,30px)}
 #panel .fc-a{font-size:clamp(19px,5.2vw,23px)}
@@ -550,6 +550,12 @@ html[data-pwa="app"] #pwaHomeCard{display:none!important}
 #lhub .tl-ic svg{width:32px;height:32px}
 #lhub [data-t="read"]{--c:#3B82F6}#lhub [data-t="ai"]{--c:#8B5CF6}#lhub [data-t="sum"]{--c:#0D9488}#lhub [data-t="faq"]{--c:#D97706}
 #lhub [data-t="mcq"]{--c:#DB2777}#lhub [data-t="tf"]{--c:#16A34A}#lhub [data-t="fill"]{--c:#EA580C}#lhub [data-t="match"]{--c:#0891B2}#lhub [data-t="map"]{--c:#6366F1}
+.lec .lp,.lec .lbar{display:none}
+#imgModal .img-mctrls{display:none}
+#imgModal .img-mbar{flex-wrap:nowrap}
+#imgModal #imDl{width:auto;height:44px;border-radius:99px;padding:0 20px;display:flex;align-items:center;gap:8px;font:inherit;font-size:16px;font-weight:700;border:0;background:linear-gradient(135deg,var(--p),var(--p2))}
+#lhub .tl-card.solo{grid-column:1/-1;justify-self:center;width:calc(50% - 7px)}
+@media(min-width:700px){#lhub .tl-card.solo{max-width:373px}}
 </style>
 </head>
 <body>
@@ -869,7 +875,7 @@ html[data-pwa="app"] #pwaHomeCard{display:none!important}
       <button type="button" class="map-zbtn" id="imZIn" aria-label="تكبير">+</button>
       <button type="button" class="map-zbtn pri" id="imZRst">إعادة ضبط</button>
     </div>
-    <button type="button" class="img-mclose" id="imDl" aria-label="تنزيل الصورة" title="تنزيل الصورة"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
+    <button type="button" class="img-mclose" id="imDl" aria-label="تنزيل الصورة" title="تنزيل الصورة"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span>تحميل</span></button>
     <button type="button" class="img-mclose" id="imClose" aria-label="إغلاق">✕</button>
   </div>
   <div class="img-mbody" id="imBody"><img id="imImg" src="" alt=""></div>
@@ -998,6 +1004,12 @@ var CONTENT={"1-1":{"lesson":[["مقدمة","الطب الرياضي هو أحد
     $('lhub').hidden=true;$('panel').hidden=false;$('backHub').hidden=false;$('backList').hidden=true;
     $('ltitle').textContent=lecName((S+1)+'-'+L,L)+' · '+LNAME[t];tab(t);scrollTo(0,0);
     if(!noPush){try{history.pushState({v:'lec',s:S,l:L,t:t},'')}catch(e){}}}
+  /* العنصر الوحيد في الصف الأخير يوضع في الوسط */
+  (function(){
+    var h=$('lhub');
+    function solo(){var v=Array.prototype.filter.call(h.children,function(c){c.classList.remove('solo');return !c.hidden});if(v.length%2)v[v.length-1].classList.add('solo')}
+    new MutationObserver(solo).observe(h,{attributes:true,attributeFilter:['hidden'],subtree:true,childList:true});solo();
+  })();
   $('lhub').onclick=function(e){var c=e.target.closest('.tl-card');if(c)lecOpen(c.dataset.t)};
   $('backHub').onclick=function(){if(history.state&&history.state.t)history.back();else lecHub()};
   var PART=null,PARTS=[{n:'الجزء الأول (القديم)',d:'المحاضرات 1 – 5 وكل محاضرات المراقبة الطبية',a:[1,2,3,4,5,6]},{n:'الجزء الثاني (الجديد)',d:'4 محاضرات وملخص شامل',a:[7,8,9,10,11]}];
