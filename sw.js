@@ -6,7 +6,7 @@
    ========================================================================== */
 'use strict';
 
-const VERSION = 'v1.20.27';
+const VERSION = 'v1.20.28-vendor';
 const PREFIX = 'edu-hub';
 
 /* نسخة مرقّمة: ملفات الموقع نفسها (HTML / CSS / JS / PDF / JSON) */
@@ -40,6 +40,19 @@ const PRECACHE = [
   './chat-pdf.js',
   './chat-data.js',
   './chat-ui.js',
+  './tools.js',
+  './pdf-shared.js',
+  './reader-store.js',
+  './reader-export.js',
+  './reader.js',
+  './pdflab.js',
+  './other-engine.js',
+  './other-majors.js',
+  './reader.css',
+  './pdflab.css',
+  './other-majors.css',
+  './vendor/pdf-lib.min.js',
+  './vendor/pptxgen.bundle.js',
   './vendor/pdf.min.mjs',
   './vendor/pdf.worker.min.mjs',
   './auth.js',
