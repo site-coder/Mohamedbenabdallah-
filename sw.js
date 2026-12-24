@@ -6,7 +6,7 @@
    ========================================================================== */
 'use strict';
 
-const VERSION = 'v1.20.32';
+const VERSION = 'v1.20.36';
 const PREFIX = 'edu-hub';
 
 /* نسخة مرقّمة: ملفات الموقع نفسها (HTML / CSS / JS / PDF / JSON) */
@@ -53,7 +53,7 @@ const PRECACHE = [
   './vendor/pdf.min.mjs',
   './vendor/pdf.worker.min.mjs',
   './auth.js',
-  './practice-data.js?v=12032',
+  './practice-data.js?v=12036',
   './practice-ui.js',
   './morph-data.js',
   './morph-calc-data.js',
